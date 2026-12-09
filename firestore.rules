@@ -1,0 +1,474 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // 1. GLOBAL SAFETY NET (Default Deny)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 2. CORE PRIMITIVES & IDENTITY HELPERS
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isIsoDateString(val) {
+      return val is string &&
+        val.size() >= 20 &&
+        val.size() <= 40 &&
+        val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,3})?(Z|[+-][0-9]{2}:[0-9]{2})$');
+    }
+
+    // Trusted Admin Gate: relies strictly on the server-managed /admins/{uid} collection
+    // or the verified bootstrapped admin email (never client-writable /users/{uid}.role).
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email.lower() == 'satendra839297@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isDonor() {
+      return isSignedIn() && hasUserDoc() && userRole() == 'donor';
+    }
+
+    function isOrganizationUser() {
+      return isSignedIn() && hasUserDoc() && userRole() == 'organization';
+    }
+
+    function isVerifiedOrg(orgId) {
+      return isOrganizationUser() &&
+        isValidId(orgId) &&
+        exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.user_id == request.auth.uid &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.verified == true &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.verification_status == 'verified';
+    }
+
+    // =========================================================================
+    // 3. SCHEMA VALIDATION BLUEPRINTS (Anti-Update-Gap & Anti-Shadow-Field)
+    // =========================================================================
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role', 'is_demo', 'created_at']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'email', 'role', 'organization_name', 'is_demo', 'created_at'
+        ]) &&
+        data.id is string &&
+        data.id == userId &&
+        isValidId(data.id) &&
+        data.name is string &&
+        data.name.size() >= 2 &&
+        data.name.size() <= 80 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 160 &&
+        data.role in ['donor', 'organization', 'admin'] &&
+        isOptString(data, 'organization_name', 120) &&
+        data.is_demo is bool &&
+        isIsoDateString(data.created_at);
+    }
+
+    function isValidOrganization(data, orgId) {
+      return data.keys().hasAll([
+          'id', 'name', 'verified', 'user_id', 'contact',
+          'verification_status', 'is_demo', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'verified', 'user_id', 'contact',
+          'address', 'registration_number', 'notes',
+          'verification_status', 'is_demo', 'created_at', 'updated_at'
+        ]) &&
+        data.id is string &&
+        data.id == orgId &&
+        isValidId(data.id) &&
+        data.name is string &&
+        data.name.size() >= 3 &&
+        data.name.size() <= 120 &&
+        data.verified is bool &&
+        data.user_id is string &&
+        isValidId(data.user_id) &&
+        data.contact is string &&
+        data.contact.size() >= 5 &&
+        data.contact.size() <= 160 &&
+        isOptString(data, 'address', 240) &&
+        isOptString(data, 'registration_number', 80) &&
+        isOptString(data, 'notes', 1000) &&
+        data.verification_status in ['unsubmitted', 'pending', 'verified', 'rejected'] &&
+        data.verified == (data.verification_status == 'verified') &&
+        data.is_demo is bool &&
+        isIsoDateString(data.created_at) &&
+        (!('updated_at' in data) || isIsoDateString(data.updated_at));
+    }
+
+    function isValidDonation(data, donationId) {
+      return data.keys().hasAll([
+          'id', 'donor_id', 'donor_name', 'food', 'portions', 'available_portions',
+          'prepared_at', 'pickup_end', 'allergens', 'description',
+          'status', 'is_demo', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'donor_id', 'donor_name', 'food', 'category', 'portions', 'available_portions',
+          'prepared_at', 'pickup_end', 'allergens', 'description',
+          'pickup_location', 'image_url', 'status', 'last_reservation_id',
+          'is_demo', 'created_at', 'updated_at'
+        ]) &&
+        data.id is string &&
+        data.id == donationId &&
+        isValidId(data.id) &&
+        data.donor_id is string &&
+        isValidId(data.donor_id) &&
+        data.donor_name is string &&
+        data.donor_name.size() >= 2 &&
+        data.donor_name.size() <= 120 &&
+        data.food is string &&
+        data.food.size() >= 3 &&
+        data.food.size() <= 120 &&
+        isOptString(data, 'category', 60) &&
+        data.portions is int &&
+        data.portions >= 1 &&
+        data.portions <= 5000 &&
+        data.available_portions is int &&
+        data.available_portions >= 0 &&
+        data.available_portions <= data.portions &&
+        isIsoDateString(data.prepared_at) &&
+        isIsoDateString(data.pickup_end) &&
+        data.allergens is string &&
+        data.allergens.size() >= 1 &&
+        data.allergens.size() <= 240 &&
+        data.description is string &&
+        data.description.size() >= 10 &&
+        data.description.size() <= 1200 &&
+        isOptString(data, 'pickup_location', 160) &&
+        isOptString(data, 'image_url', 300) &&
+        data.status in ['available', 'partially_reserved', 'reserved', 'completed', 'cancelled'] &&
+        isOptString(data, 'last_reservation_id', 128) &&
+        data.is_demo is bool &&
+        isIsoDateString(data.created_at) &&
+        (!('updated_at' in data) || isIsoDateString(data.updated_at));
+    }
+
+    function isValidReservation(data, reservationId) {
+      return data.keys().hasAll([
+          'id', 'donation_id', 'organization_id', 'organization_name',
+          'organization_user_id', 'donor_id', 'portions', 'status',
+          'is_demo', 'created_at', 'completed_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'donation_id', 'organization_id', 'organization_name',
+          'organization_user_id', 'donor_id', 'portions', 'status',
+          'is_demo', 'created_at', 'completed_at'
+        ]) &&
+        data.id is string &&
+        data.id == reservationId &&
+        isValidId(data.id) &&
+        data.donation_id is string &&
+        isValidId(data.donation_id) &&
+        data.organization_id is string &&
+        isValidId(data.organization_id) &&
+        data.organization_name is string &&
+        data.organization_name.size() >= 3 &&
+        data.organization_name.size() <= 120 &&
+        data.organization_user_id is string &&
+        isValidId(data.organization_user_id) &&
+        data.donor_id is string &&
+        isValidId(data.donor_id) &&
+        data.portions is int &&
+        data.portions >= 1 &&
+        data.portions <= 5000 &&
+        data.status in ['reserved', 'completed', 'cancelled'] &&
+        data.is_demo is bool &&
+        isIsoDateString(data.created_at) &&
+        (data.completed_at == null || isIsoDateString(data.completed_at));
+    }
+
+    function validDonationStatusForPortions(data) {
+      return (data.available_portions == 0 && data.status == 'reserved') ||
+        (data.available_portions > 0 && data.available_portions < data.portions && data.status == 'partially_reserved') ||
+        (data.available_portions == data.portions && data.status == 'available');
+    }
+
+    // =========================================================================
+    // 4. COLLECTION RULES
+    // =========================================================================
+
+    // Server-managed Admin Registry (never readable or writable by clients)
+    match /admins/{userId} {
+      allow read, write: if false;
+    }
+
+    // Users Collection (Strict PII Isolation + Self-Escalation Prevention)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+      allow list: if isAdmin();
+
+      // Users may create only their own profile as 'donor' or 'organization' (never 'admin').
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUser(incoming(), userId) &&
+        incoming().role in ['donor', 'organization'] &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().is_demo == false;
+
+      // Users may update only their display name / organization_name.
+      // Role changes are strictly denied from client SDKs (server-side Admin SDK only).
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUser(incoming(), userId) &&
+        incoming().id == existing().id &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().is_demo == existing().is_demo &&
+        incoming().created_at == existing().created_at &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'organization_name']);
+
+      allow delete: if false;
+    }
+
+    // Organizations Collection (PII Protected + Admin-Only Approval/Rejection)
+    match /organizations/{orgId} {
+      allow get: if isSignedIn() && isValidId(orgId) && (
+        isAdmin() ||
+        (resource == null && orgId == ('org-' + request.auth.uid)) ||
+        (resource != null && existing().user_id == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().user_id == request.auth.uid
+      );
+
+      // Only users with role == 'organization' can create an unverified org application.
+      allow create: if isOrganizationUser() &&
+        isValidId(orgId) &&
+        isValidOrganization(incoming(), orgId) &&
+        incoming().user_id == request.auth.uid &&
+        incoming().verified == false &&
+        incoming().verification_status in ['unsubmitted', 'pending'] &&
+        incoming().is_demo == false;
+
+      allow update: if isSignedIn() &&
+        isValidId(orgId) &&
+        isValidOrganization(incoming(), orgId) &&
+        incoming().id == existing().id &&
+        incoming().user_id == existing().user_id &&
+        incoming().created_at == existing().created_at &&
+        incoming().is_demo == existing().is_demo && (
+          // Tier 1 (Admin): Approve or reject organization verification
+          (
+            isAdmin() &&
+            incoming().verification_status in ['verified', 'rejected'] &&
+            incoming().verified == (incoming().verification_status == 'verified') &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'verified', 'verification_status', 'updated_at'
+            ])
+          ) ||
+          // Tier 2 (Owning Organization): Update profile & submit/resubmit for review
+          // (forces verified = false and verification_status = 'pending')
+          (
+            isOrganizationUser() &&
+            existing().user_id == request.auth.uid &&
+            incoming().verified == false &&
+            incoming().verification_status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'contact', 'address', 'registration_number', 'notes',
+              'verified', 'verification_status', 'updated_at'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Donations Collection (Donor-Owned Creation & Management + Atomic Verified Reservations)
+    match /donations/{donationId} {
+      allow get: if isSignedIn() && isValidId(donationId) && (
+        isAdmin() ||
+        existing().status in ['available', 'partially_reserved', 'reserved', 'completed'] ||
+        existing().donor_id == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().status in ['available', 'partially_reserved', 'reserved'] ||
+        existing().donor_id == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+        (isDonor() || isAdmin()) &&
+        isValidId(donationId) &&
+        isValidDonation(incoming(), donationId) &&
+        incoming().donor_id == request.auth.uid &&
+        incoming().available_portions == incoming().portions &&
+        incoming().status == 'available' &&
+        incoming().is_demo == false;
+
+      allow update: if isSignedIn() &&
+        isValidId(donationId) &&
+        isValidDonation(incoming(), donationId) &&
+        incoming().id == existing().id &&
+        incoming().donor_id == existing().donor_id &&
+        incoming().created_at == existing().created_at &&
+        incoming().is_demo == existing().is_demo &&
+        existing().status != 'completed' &&
+        existing().status != 'cancelled' && (
+          // Tier 1 (Admin): Moderate / cancel active donations
+          (
+            isAdmin() &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])
+          ) ||
+          // Tier 2a (Owning Donor): Edit listing while preserving already-reserved portions
+          (
+            isDonor() &&
+            existing().donor_id == request.auth.uid &&
+            (incoming().portions - incoming().available_portions) == (existing().portions - existing().available_portions) &&
+            validDonationStatusForPortions(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'food', 'category', 'portions', 'available_portions', 'prepared_at', 'pickup_end',
+              'allergens', 'description', 'pickup_location', 'image_url', 'status', 'updated_at'
+            ])
+          ) ||
+          // Tier 2b (Owning Donor): Cancel own donation
+          (
+            isDonor() &&
+            existing().donor_id == request.auth.uid &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])
+          ) ||
+          // Tier 3a (Verified Organization): Atomic portion reservation coupled with /reservations/{id} create
+          (
+            isOrganizationUser() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'available_portions', 'status', 'last_reservation_id', 'updated_at'
+            ]) &&
+            'last_reservation_id' in incoming() &&
+            isValidId(incoming().last_reservation_id) &&
+            incoming().available_portions < existing().available_portions &&
+            validDonationStatusForPortions(incoming()) &&
+            existsAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)) &&
+            getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.donation_id == donationId &&
+            getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.organization_user_id == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.status == 'reserved' &&
+            getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.portions == (existing().available_portions - incoming().available_portions) &&
+            isVerifiedOrg(getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.organization_id)
+          ) ||
+          // Tier 3b (Owning Org / Owning Donor / Admin): Atomic reservation cancel/complete sync
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'available_portions', 'status', 'last_reservation_id', 'updated_at'
+            ]) &&
+            'last_reservation_id' in incoming() &&
+            isValidId(incoming().last_reservation_id) &&
+            exists(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)) &&
+            get(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.donation_id == donationId &&
+            get(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.status == 'reserved' &&
+            (
+              isAdmin() ||
+              existing().donor_id == request.auth.uid ||
+              get(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.organization_user_id == request.auth.uid
+            ) &&
+            (
+              (
+                getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.status == 'cancelled' &&
+                incoming().available_portions >= existing().available_portions &&
+                validDonationStatusForPortions(incoming())
+              ) ||
+              (
+                getAfter(/databases/$(database)/documents/reservations/$(incoming().last_reservation_id)).data.status == 'completed' &&
+                incoming().available_portions == existing().available_portions &&
+                incoming().status == 'completed'
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Reservations Collection
+    // Reads and list queries are strictly scoped to owning organization, owning donor, or admin.
+    // Creates and updates are coupled atomically with /donations/{donationId} via getAfter().
+    match /reservations/{reservationId} {
+      allow get, list: if isSignedIn() && (
+        isAdmin() ||
+        existing().organization_user_id == request.auth.uid ||
+        existing().donor_id == request.auth.uid
+      );
+
+      allow create: if isValidId(reservationId) &&
+        isValidReservation(incoming(), reservationId) &&
+        isVerifiedOrg(incoming().organization_id) &&
+        incoming().organization_user_id == request.auth.uid &&
+        incoming().status == 'reserved' &&
+        incoming().completed_at == null &&
+        incoming().is_demo == false &&
+        exists(/databases/$(database)/documents/donations/$(incoming().donation_id)) &&
+        get(/databases/$(database)/documents/donations/$(incoming().donation_id)).data.donor_id == incoming().donor_id &&
+        get(/databases/$(database)/documents/donations/$(incoming().donation_id)).data.status in ['available', 'partially_reserved'] &&
+        getAfter(/databases/$(database)/documents/donations/$(incoming().donation_id)).data.available_portions ==
+          (get(/databases/$(database)/documents/donations/$(incoming().donation_id)).data.available_portions - incoming().portions);
+
+      allow update: if isSignedIn() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming(), reservationId) &&
+        incoming().id == existing().id &&
+        incoming().donation_id == existing().donation_id &&
+        incoming().organization_id == existing().organization_id &&
+        incoming().organization_name == existing().organization_name &&
+        incoming().organization_user_id == existing().organization_user_id &&
+        incoming().donor_id == existing().donor_id &&
+        incoming().portions == existing().portions &&
+        incoming().is_demo == existing().is_demo &&
+        incoming().created_at == existing().created_at &&
+        existing().status == 'reserved' &&
+        incoming().status in ['completed', 'cancelled'] &&
+        (
+          (incoming().status == 'completed' && incoming().completed_at != null) ||
+          (incoming().status == 'cancelled' && incoming().completed_at == null)
+        ) &&
+        (
+          isAdmin() ||
+          existing().organization_user_id == request.auth.uid ||
+          existing().donor_id == request.auth.uid
+        ) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completed_at']);
+
+      allow delete: if false;
+    }
+  }
+}

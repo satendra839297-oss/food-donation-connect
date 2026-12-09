@@ -1,0 +1,189 @@
+{
+  "users": [
+    {
+      "id": "demo-donor-1",
+      "name": "Campus North Canteen",
+      "email": "canteen.north@university-demo.edu",
+      "role": "donor",
+      "organization_name": "Campus North Canteen",
+      "is_demo": true,
+      "created_at": "2026-12-04T09:04:25.364Z"
+    },
+    {
+      "id": "demo-donor-2",
+      "name": "Artisan Hearth Bakery",
+      "email": "bakery@university-demo.edu",
+      "role": "donor",
+      "organization_name": "Artisan Hearth Bakery",
+      "is_demo": true,
+      "created_at": "2026-12-05T05:04:25.364Z"
+    },
+    {
+      "id": "demo-org-verified",
+      "name": "Elena Morales",
+      "email": "elena@greenplate-demo.org",
+      "role": "organization",
+      "organization_name": "GreenPlate Community Kitchen",
+      "is_demo": true,
+      "created_at": "2026-12-05T21:44:25.364Z"
+    },
+    {
+      "id": "demo-org-unverified",
+      "name": "Marcus Chen",
+      "email": "marcus@newhopepantry-demo.org",
+      "role": "organization",
+      "organization_name": "New Hope Pantry",
+      "is_demo": true,
+      "created_at": "2026-12-07T17:04:25.364Z"
+    },
+    {
+      "id": "demo-admin-1",
+      "name": "Dr. Priya Nair",
+      "email": "admin@foodconnect-demo.edu",
+      "role": "admin",
+      "organization_name": "University Sustainability Office",
+      "is_demo": true,
+      "created_at": "2026-12-02T10:24:25.364Z"
+    },
+    {
+      "id": "usr-465f04c0",
+      "name": "Test Donor",
+      "email": "testdonor@example.com",
+      "role": "donor",
+      "organization_name": "Test Kitchen",
+      "is_demo": true,
+      "created_at": "2026-12-09T09:34:00.951Z"
+    }
+  ],
+  "organizations": [
+    {
+      "id": "org-greenplate",
+      "name": "GreenPlate Community Kitchen",
+      "verified": true,
+      "user_id": "demo-org-verified",
+      "contact": "elena@greenplate-demo.org · (555) 234-8891",
+      "address": "412 Oakridge Ave, Community Hall B",
+      "registration_number": "NGO-2024-8841",
+      "notes": "Evening meal service for 120 local families. Insulated transport crates equipped.",
+      "verification_status": "verified",
+      "is_demo": true,
+      "created_at": "2026-12-05T21:44:25.364Z",
+      "updated_at": "2026-12-06T06:04:25.364Z"
+    },
+    {
+      "id": "org-newhope",
+      "name": "New Hope Pantry",
+      "verified": false,
+      "user_id": "demo-org-unverified",
+      "contact": "marcus@newhopepantry-demo.org · (555) 901-4420",
+      "address": "89 Maple Street, Annex 3",
+      "registration_number": "NGO-2025-1109",
+      "notes": "Neighborhood student & senior pantry awaiting initial verification review.",
+      "verification_status": "pending",
+      "is_demo": true,
+      "created_at": "2026-12-07T17:04:25.364Z",
+      "updated_at": "2026-12-08T13:04:25.364Z"
+    }
+  ],
+  "donations": [
+    {
+      "id": "don-demo-biryani",
+      "donor_id": "demo-donor-1",
+      "donor_name": "Campus North Canteen",
+      "food": "Vegetable Biryani & Mint Raita Trays",
+      "category": "Prepared Meals",
+      "portions": 20,
+      "available_portions": 20,
+      "prepared_at": "2026-12-09T08:19:25.364Z",
+      "pickup_end": "2026-12-09T14:04:25.364Z",
+      "allergens": "Dairy (Yogurt Raita), Tree Nuts (Roasted Cashews)",
+      "description": "Demo Record: Twenty freshly steamed portions of saffron vegetable biryani prepared for the midday faculty symposium, packed in sealed stainless gastronorm trays with chilled mint raita on the side.",
+      "pickup_location": "North Dining Hall · Loading Dock Bay 2",
+      "image_url": "/src/assets/images/food_biryani_trays_1796794522136.jpg",
+      "status": "available",
+      "is_demo": true,
+      "created_at": "2026-12-09T08:34:25.364Z"
+    },
+    {
+      "id": "don-demo-bakery",
+      "donor_id": "demo-donor-2",
+      "donor_name": "Artisan Hearth Bakery",
+      "food": "Multigrain Sourdough & Butter Croissants",
+      "category": "Bakery & Bread",
+      "portions": 18,
+      "available_portions": 12,
+      "prepared_at": "2026-12-09T06:04:25.364Z",
+      "pickup_end": "2026-12-09T13:04:25.364Z",
+      "allergens": "Wheat, Gluten, Dairy, Sesame Seeds",
+      "description": "Demo Record: Day-fresh multigrain sourdough loaves, seeded dinner rolls, and flaky butter croissants neatly crated from morning bake surplus. Ideal for community breakfast or shelter distribution.",
+      "pickup_location": "Student Union Cafe · Side Bakery Counter",
+      "image_url": "/src/assets/images/food_bakery_bread_1796794521720.jpg",
+      "status": "partially_reserved",
+      "is_demo": true,
+      "created_at": "2026-12-09T06:34:25.364Z"
+    },
+    {
+      "id": "don-demo-bowls",
+      "donor_id": "demo-donor-1",
+      "donor_name": "Campus North Canteen",
+      "food": "Mediterranean Roasted Grain Bowls",
+      "category": "Fresh Produce",
+      "portions": 16,
+      "available_portions": 16,
+      "prepared_at": "2026-12-09T08:04:25.364Z",
+      "pickup_end": "2026-12-09T15:04:25.364Z",
+      "allergens": "Sesame (Tahini), Dairy (Feta), Wheat (Farro)",
+      "description": "Demo Record: Individually portioned compostable bowls with roasted sweet potatoes, spiced chickpeas, baby spinach, farro, and lemon-tahini dressing kept chilled under 4°C.",
+      "pickup_location": "North Dining Hall · Cold Storage Desk",
+      "image_url": "/src/assets/images/food_salad_bowls_1796794522689.jpg",
+      "status": "available",
+      "is_demo": true,
+      "created_at": "2026-12-09T08:24:25.364Z"
+    },
+    {
+      "id": "don-demo-past-completed",
+      "donor_id": "demo-donor-2",
+      "donor_name": "Artisan Hearth Bakery",
+      "food": "Whole Wheat Sandwich Platters",
+      "category": "Prepared Meals",
+      "portions": 24,
+      "available_portions": 0,
+      "prepared_at": "2026-12-08T09:04:25.364Z",
+      "pickup_end": "2026-12-08T14:44:25.364Z",
+      "allergens": "Wheat, Mustard, Soy",
+      "description": "Demo Record: Completed campus event catering platter collected on schedule by verified partner kitchen.",
+      "pickup_location": "Main Quad Catering Tent",
+      "status": "completed",
+      "is_demo": true,
+      "created_at": "2026-12-08T09:44:25.364Z"
+    }
+  ],
+  "reservations": [
+    {
+      "id": "res-demo-1",
+      "donation_id": "don-demo-bakery",
+      "organization_id": "org-greenplate",
+      "organization_name": "GreenPlate Community Kitchen",
+      "organization_user_id": "demo-org-verified",
+      "donor_id": "demo-donor-2",
+      "portions": 6,
+      "status": "reserved",
+      "is_demo": true,
+      "created_at": "2026-12-09T07:34:25.364Z",
+      "completed_at": null
+    },
+    {
+      "id": "res-demo-2",
+      "donation_id": "don-demo-past-completed",
+      "organization_id": "org-greenplate",
+      "organization_name": "GreenPlate Community Kitchen",
+      "organization_user_id": "demo-org-verified",
+      "donor_id": "demo-donor-2",
+      "portions": 24,
+      "status": "completed",
+      "is_demo": true,
+      "created_at": "2026-12-08T11:04:25.364Z",
+      "completed_at": "2026-12-08T13:24:25.364Z"
+    }
+  ]
+}

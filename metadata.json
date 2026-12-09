@@ -1,0 +1,6 @@
+{
+  "name": "Food Donation Connect",
+  "description": "Connect canteens and food donors with verified community organizations to reduce food wastage through atomic reservations, pickup tracking, and food safety awareness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator allowlist record keyed by Firebase UID. Never client-writable.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "granted_by": { "type": "string", "maxLength": 128 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "granted_by", "created_at"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and assigned role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["donor", "organization", "admin"] },
+        "organization_name": { "type": "string", "maxLength": 120 },
+        "is_demo": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "role", "is_demo", "created_at"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Community recipient organization requiring admin verification before reserving.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "verified": { "type": "boolean" },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "contact": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 240 },
+        "registration_number": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "verification_status": { "type": "string", "enum": ["unsubmitted", "pending", "verified", "rejected"] },
+        "is_demo": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "verified", "user_id", "contact", "verification_status", "is_demo", "created_at"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Surplus food listing published by a donor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "donor_id": { "type": "string", "maxLength": 128 },
+        "donor_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "food": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "portions": { "type": "integer" },
+        "available_portions": { "type": "integer" },
+        "prepared_at": { "type": "string", "format": "date-time" },
+        "pickup_end": { "type": "string", "format": "date-time" },
+        "allergens": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "pickup_location": { "type": "string", "maxLength": 160 },
+        "image_url": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["available", "partially_reserved", "reserved", "completed", "cancelled"] },
+        "last_reservation_id": { "type": "string", "maxLength": 128 },
+        "is_demo": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "donor_id", "donor_name", "food", "portions", "available_portions", "prepared_at", "pickup_end", "allergens", "description", "status", "is_demo", "created_at"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Atomic portion reservation created by a verified organization.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "donation_id": { "type": "string", "maxLength": 128 },
+        "organization_id": { "type": "string", "maxLength": 128 },
+        "organization_name": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "organization_user_id": { "type": "string", "maxLength": 128 },
+        "donor_id": { "type": "string", "maxLength": 128 },
+        "portions": { "type": "integer" },
+        "status": { "type": "string", "enum": ["reserved", "completed", "cancelled"] },
+        "is_demo": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["id", "donation_id", "organization_id", "organization_name", "organization_user_id", "donor_id", "portions", "status", "is_demo", "created_at", "completed_at"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": "AdminRecord",
+      "description": "Server-managed administrator records (clients have zero read/write access)."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles keyed by Firebase UID."
+    },
+    "/organizations/{orgId}": {
+      "schema": "Organization",
+      "description": "Community organizations and admin verification state."
+    },
+    "/donations/{donationId}": {
+      "schema": "Donation",
+      "description": "Surplus food donations published by donors."
+    },
+    "/reservations/{reservationId}": {
+      "schema": "Reservation",
+      "description": "Portion reservations owned by verified organizations and mutated atomically on the server."
+    }
+  }
+}
